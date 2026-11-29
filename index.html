@@ -14,26 +14,13 @@
 .footer-credits a{color:inherit;text-decoration:underline;text-underline-offset:3px;margin-inline:4px}
 .footer-credits a:hover{color:var(--teal)}
 @media(max-width:820px){.footer-credits{grid-column:1}}
-
-/* Critical intro visibility fix: keep splash content visible on mobile browsers */
-#introSplash{display:flex!important;visibility:visible;opacity:1;isolation:isolate}
-#introSplash .intro-content{display:flex!important;position:relative!important;z-index:100002!important;visibility:visible!important;opacity:1!important;transform:none!important;animation:none!important;width:min(92%,680px);min-height:70vh;justify-content:center}
-#introSplash .intro-logo-wrap{display:grid!important;visibility:visible!important;opacity:1!important;width:clamp(124px,34vw,190px);height:clamp(124px,34vw,190px);flex:0 0 auto}
-#introSplash .intro-logo{display:block!important;visibility:visible!important;opacity:1!important;width:100%;height:100%;object-fit:contain}
-#introSplash .intro-kicker,#introSplash .intro-content h1,#introSplash .intro-tagline,#introSplash .intro-loader,#introSplash .intro-skip-hint{display:block!important;visibility:visible!important;opacity:1!important;color:#fff!important;text-align:center}
-#introSplash .intro-kicker{color:#f2d889!important;margin-top:22px}
-#introSplash .intro-content h1{font-size:clamp(2rem,8vw,3.2rem);line-height:1.35;margin:6px 0}
-#introSplash .intro-tagline{color:rgba(255,255,255,.92)!important}
-#introSplash .intro-loader{display:block!important}
-#introSplash.is-leaving{opacity:0!important;visibility:hidden!important}
+@media(max-width:600px){.auth-methods{grid-template-columns:1fr}}
 </style>
-
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="بصمة المعرفة">
-
 </head>
 <body>
 <div id="introSplash" class="intro-splash" role="dialog" aria-label="مقدمة بصمة المعرفة" aria-modal="true" tabindex="0">
@@ -88,4 +75,5 @@
 <script src="app.js"></script>
 <script src="game-engine.js"></script>
 <script src="./pwa.js" defer></script>
-</body></html>
+</body>
+</html>

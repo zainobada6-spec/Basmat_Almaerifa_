@@ -44,8 +44,8 @@ function cacheAuthUser(user){
  localStorage.setItem(userKey,JSON.stringify(currentUser));refreshUser();
 }
 function authReady(){
- if(!window.supabase||!window.BASMAT_SUPABASE_URL||!window.BASMAT_SUPABASE_ANON_KEY||
-    window.BASMAT_SUPABASE_ANON_KEY.includes('PASTE_')) return false;
+ if(!window.supabase||!window.BASMAT_SUPABASE_URL||!window.BASMAT_SUPABASE_ANON_KEY) return false;
+ if(window.BASMAT_SUPABASE_ANON_KEY.includes('PASTE_') || window.BASMAT_SUPABASE_ANON_KEY.includes('YOUR_')) return false;
  if(!supabaseClient)supabaseClient=window.supabase.createClient(window.BASMAT_SUPABASE_URL,window.BASMAT_SUPABASE_ANON_KEY);
  return true;
 }
@@ -79,18 +79,19 @@ $('#signupBtn').onclick=showSignup;
 $('#modalContent').addEventListener('click',async e=>{
  if(e.target.id==='googleLoginBtn'){
    if(!authReady()){toast('أكمل إعداد بيانات Supabase في ملف config.js أولًا.');return}
-   const {error}=await supabaseClient.auth.signInWithOAuth({provider:'google',options:{redirectTo:window.location.origin+window.location.pathname}});
-   if(error)toast('تعذر بدء تسجيل Google: '+error.message);
+   try {
+     const {error}=await supabaseClient.auth.signInWithOAuth({provider:'google',options:{redirectTo:window.location.origin+window.location.pathname}});
+     if(error)toast('تعذر بدء تسجيل Google: '+error.message);
+   } catch(err){toast('حدث خطأ أثناء محاولة تسجيل الدخول باستخدام Google.');console.error(err);}
  }
  if(e.target.id==='logoutBtn'){
-   if(authReady()){const {error}=await supabaseClient.auth.signOut();if(error){toast('تعذر تسجيل الخروج: '+error.message);return}}
+   if(authReady()){try{const {error}=await supabaseClient.auth.signOut();if(error){toast('تعذر تسجيل الخروج: '+error.message);return}}catch(err){toast('حدث خطأ أثناء تسجيل الخروج.');}}
    cacheAuthUser(null);closeModal();toast('تم تسجيل الخروج بنجاح.');
  }
  if(e.target.id==='resendOtp'){
    const email=e.target.dataset.email;
    if(!authReady())return;
-   const {error}=await supabaseClient.auth.signInWithOtp({email,options:{shouldCreateUser:true}});
-   toast(error?'تعذر إعادة إرسال الرمز: '+error.message:'تم إرسال رمز جديد إلى بريدك.');
+   try{const {error}=await supabaseClient.auth.signInWithOtp({email,options:{shouldCreateUser:true}});toast(error?'تعذر إعادة إرسال الرمز: '+error.message:'تم إرسال رمز جديد إلى بريدك.');}catch(err){toast('حدث خطأ أثناء إعادة إرسال الرمز.');console.error(err);}
  }
 });
 $('#modalContent').addEventListener('submit',async e=>{
@@ -101,8 +102,7 @@ $('#modalContent').addEventListener('submit',async e=>{
  if(e.target.id==='otpRequestForm'){
    const email=String(fd.get('email')||'').trim().toLowerCase();
    const name=String(fd.get('name')||'').trim();
-   const {error}=await supabaseClient.auth.signInWithOtp({email,options:{shouldCreateUser:true,data:name?{full_name:name}:{}}});
-   if(error){toast('تعذر إرسال الرمز: '+error.message);return}
+   try{const {error}=await supabaseClient.auth.signInWithOtp({email,options:{shouldCreateUser:true,data:name?{full_name:name}:{}}});if(error){toast('تعذر إرسال الرمز: '+error.message);return}
    openModal('التحقق من البريد الإلكتروني',`
     <p>أرسلنا رمز التحقق إلى <b>${escapeHtml(email)}</b>.</p>
     <form id="otpVerifyForm">
@@ -112,12 +112,12 @@ $('#modalContent').addEventListener('submit',async e=>{
     </form>
     <button type="button" class="text-btn" id="resendOtp" data-email="${escapeHtml(email)}">إعادة إرسال الرمز</button>
     <p class="small-muted">إذا وصلتك رسالة تحتوي رابطًا بدل الرمز، أخبرنا؛ يلزم تعديل قالب رسالة OTP في Supabase ليعرض {{ .Token }}.</p>`);
+   }catch(err){toast('حدث خطأ أثناء إرسال رمز التحقق.');console.error(err);}
  }else{
    const email=String(fd.get('email')||'').trim().toLowerCase();
    const token=String(fd.get('token')||'').trim();
-   const {data,error}=await supabaseClient.auth.verifyOtp({email,token,type:'email'});
-   if(error){toast('رمز التحقق غير صحيح أو انتهت صلاحيته: '+error.message);return}
-   cacheAuthUser(data.user);closeModal();toast('تم التحقق وتسجيل الدخول بنجاح. أهلًا بك!');
+   try{const {data,error}=await supabaseClient.auth.verifyOtp({email,token,type:'email'});if(error){toast('رمز التحقق غير صحيح أو انتهت صلاحيته: '+error.message);return}
+   cacheAuthUser(data.user);closeModal();toast('تم التحقق وتسجيل الدخول بنجاح. أهلًا بك!');}catch(err){toast('حدث خطأ أثناء التحقق من الرمز.');console.error(err);}
  }
 });
 $('#userBadge').onclick=()=>{
@@ -126,15 +126,14 @@ $('#userBadge').onclick=()=>{
 };
 function initializeSupabaseAuth(){
  if(!authReady()){refreshUser();return}
- supabaseClient.auth.getSession().then(({data})=>cacheAuthUser(data.session?.user||null));
- supabaseClient.auth.onAuthStateChange((_event,session)=>cacheAuthUser(session?.user||null));
+ try{supabaseClient.auth.getSession().then(({data})=>cacheAuthUser(data.session?.user||null)).catch(()=>refreshUser());}catch(e){refreshUser();}
+ try{supabaseClient.auth.onAuthStateChange((_event,session)=>cacheAuthUser(session?.user||null));}catch(e){}
 }
 initializeSupabaseAuth();
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function startQuiz(){quizIndex=0;quizScore=0;quizAnswered=false;$('#quizPanel').innerHTML='';$('#quizPanel').classList.remove('hidden');renderQuestion();$('#challenges').scrollIntoView({behavior:'smooth',block:'start'})};$('#startChallenge').onclick=startQuiz;$('#magQuizBtn').onclick=startQuiz;
 function renderQuestion(){quizAnswered=false;let q=quiz[quizIndex];$('#quizPanel').innerHTML=`<div class="quiz-top"><span>السؤال ${quizIndex+1} من ${quiz.length}</span><span>النقاط: ${quizScore}</span></div><div class="quiz-question">${q.q}</div><div class="quiz-options">${q.o.map((o,i)=>`<button class="quiz-option" data-answer="${i}">${o}</button>`).join('')}</div><div id="quizFeedback" class="quiz-feedback" aria-live="polite"></div><button id="quizNext" class="btn btn-primary quiz-next hidden">${quizIndex===quiz.length-1?'عرض النتيجة':'السؤال التالي ←'}</button>`};$('#quizPanel').addEventListener('click',e=>{let b=e.target.closest('[data-answer]');if(b&&!quizAnswered){quizAnswered=true;let q=quiz[quizIndex],answer=+b.dataset.answer;$$('.quiz-option').forEach(x=>{x.disabled=true;if(+x.dataset.answer===q.a)x.classList.add('correct')});if(answer===q.a)quizScore++;else b.classList.add('wrong');$('#quizFeedback').textContent=q.e;$('#quizNext').classList.remove('hidden')}if(e.target.id==='quizNext'){quizIndex++;if(quizIndex<quiz.length)renderQuestion();else finishQuiz()}});
 function finishQuiz(){let pct=Math.round(quizScore/quiz.length*100);let passed=pct>=70;let html=`<div style="text-align:center;padding:15px"><div style="font-size:46px">${passed?'🏆':'📘'}</div><h3 style="color:var(--navy)">${passed?'أحسنت! اجتزت التحدي':'محاولة جيدة، واصل التعلّم'}</h3><p>نتيجتك <b>${quizScore} من ${quiz.length}</b> — ${pct}%</p><p class="small-muted">هذا تحدٍّ معرفي عام، وليس اختبارًا رسميًا أو تقييمًا معتمدًا.</p><button id="retryQuiz" class="btn btn-primary">أعد المحاولة</button></div>`;$('#quizPanel').innerHTML=html;let best=Number(localStorage.getItem(scoreKey)||0);if(pct>best){localStorage.setItem(scoreKey,pct);best=pct}$('#bestScore').textContent=best+'%';$('#quizPanel').onclick=e=>{if(e.target.id==='retryQuiz')startQuiz()}};
-// أدوات سهولة الوصول داخل الدائرة العائمة.
 (()=>{
  const byId=id=>document.getElementById(id), body=document.body, panel=byId('accessibilityPanel'), toggle=byId('accessibilityToggle');
  let scale=Number(localStorage.getItem('bm_font_scale')||1);
@@ -149,13 +148,9 @@ function finishQuiz(){let pct=Math.round(quizScore/quiz.length*100);let passed=p
  byId('accessReadPage').addEventListener('click',()=>{if(!('speechSynthesis'in window)){toast('القراءة الصوتية غير مدعومة في هذا المتصفح.');return}speechSynthesis.cancel();let utter=new SpeechSynthesisUtterance((document.querySelector('main')?.innerText||document.body.innerText).slice(0,5000));utter.lang='ar';speechSynthesis.speak(utter)});byId('accessStopRead').addEventListener('click',()=>{if('speechSynthesis'in window)speechSynthesis.cancel()});
  const saved=localStorage.getItem('bm_access_theme');if(saved)setTheme(saved);else syncThemeButtons();
 })();
-
 $('#listenBtn').onclick=()=>{$('#audioBox').classList.toggle('hidden');if(!('speechSynthesis'in window)){ $('#audioStatus').textContent='عذرًا، ميزة القراءة الصوتية غير مدعومة في هذا المتصفح.';return}toast('ميزة الصوت تستخدم إمكانات المتصفح وقد تختلف جودة العربية حسب الجهاز.')};let speechText='مجلة بصمة المعرفة. من المعرفة إلى المهارة، ومن المدرسة إلى المستقبل. التعليم رحلة لبناء الإنسان واكتشاف المواهب وتنمية القدرات. يتناول هذا العدد التعليم الأكاديمي والتعليم المهني والتقني، وكيفية استكشاف الميول والقدرات واختيار المسار التعليمي المناسب. تذكر أن اختيار المسار يحتاج إلى البحث والسؤال والتحقق من الشروط الرسمية.';$('#audioPlay').onclick=()=>{if(!('speechSynthesis'in window)){toast('المتصفح لا يدعم القراءة الصوتية.');return}speechSynthesis.cancel();let utter=new SpeechSynthesisUtterance(speechText);utter.lang='ar';utter.rate=Number($('#audioRate').value);utter.onstart=()=>$('#audioStatus').textContent='يجري تشغيل النص التعريفي للمجلة…';utter.onend=()=>$('#audioStatus').textContent='انتهت قراءة النص التعريفي.';speechSynthesis.speak(utter)};$('#audioStop').onclick=()=>{if('speechSynthesis'in window)speechSynthesis.cancel();$('#audioStatus').textContent='تم إيقاف القراءة الصوتية.'};
 if((localStorage.getItem('bm_access_theme')||localStorage.getItem('bm_theme'))==='dark')document.body.classList.add('dark');if(localStorage.getItem('bm_access_theme')==='contrast')document.body.classList.add('access-high-contrast');$('#menuToggle').onclick=()=>$('#mainNav').classList.toggle('open');$$('#mainNav a').forEach(a=>a.addEventListener('click',()=>$('#mainNav').classList.remove('open')));
 $('#aboutBtn').onclick=()=>openModal('عن بصمة المعرفة','<p>بصمة المعرفة منصة تعليمية تفاعلية تجريبية تهدف إلى تعريف الطلبة بالمسارات التعليمية والمهنية، وتقديم المجلات والتحديات والألعاب المعرفية.</p><p class="small-muted">تم إعداد هذه النسخة الأولية لعرض تجربة الاستخدام. يلزم ربط خلفية وقاعدة بيانات آمنتين قبل استخدامها مع حسابات طلاب حقيقية.</p>');$('#privacyBtn').onclick=()=>openModal('الخصوصية في النسخة التجريبية','<p>تُحفظ بيانات الحسابات والنتائج في التخزين المحلي للمتصفح على هذا الجهاز فقط. لا تستخدم بيانات حساسة أو كلمة مرور تستعملها في خدمات أخرى.</p><p class="small-muted">هذه ليست سياسة خصوصية قانونية نهائية. يلزم اعتماد سياسة رسمية وتطبيق ضوابط حماية البيانات قبل النشر العام.</p>');
-
-
-// مقدمة بصمة المعرفة: عرض مضمون للمحتوى، مع تخطٍ بالنقر أو لوحة المفاتيح.
 (()=>{
  const splash=document.getElementById('introSplash');
  const audio=document.getElementById('introAudio');
@@ -179,7 +174,6 @@ $('#aboutBtn').onclick=()=>openModal('عن بصمة المعرفة','<p>بصمة
      e.preventDefault();finish();
    }
  });
- // لا تختفِ بسبب انتهاء صوت قصير قبل أن يحصل الزائر على فرصة لرؤية المقدمة.
  if(audio){
    audio.addEventListener('ended',()=>{
      const remaining=Math.max(0,6500-(Date.now()-startedAt));
@@ -187,19 +181,14 @@ $('#aboutBtn').onclick=()=>openModal('عن بصمة المعرفة','<p>بصمة
    },{once:true});
    audio.play().catch(()=>{});
  }
- // ضمان عدم بقاء شاشة المقدمة عالقة إذا منع المتصفح تشغيل الصوت.
  fallbackTimer=window.setTimeout(finish,12000);
 })();
-
-// صفحات تفاصيل المسارات الأكاديمية والمهنية: إزالة زر «الصفحة الرئيسية» فقط.
-// يظل زر العودة إلى المسار/المجال موجوداً، ولا نمسّ روابط القائمة الرئيسية.
 (function removeHomeButtonOnlyOnPathDetailPages(){
   const norm = el => (el?.innerText || el?.textContent || '').replace(/\s+/g, ' ').trim();
   const clean = () => {
     const candidates = [...document.querySelectorAll('a, button, [role="button"]')];
     const hasAcademicBack = candidates.some(el => norm(el).includes('العودة إلى المسار الأكاديمي'));
     const hasVocationalBack = candidates.some(el => norm(el).includes('العودة إلى المجال المهني'));
-    // لا نغيّر أي صفحة أخرى؛ نعمل فقط عندما تكون صفحة شرح لمسار.
     if (!hasAcademicBack && !hasVocationalBack) return;
     candidates.forEach(el => {
       if (el.closest('header, nav, .topbar, #mainNav, footer')) return;
@@ -213,9 +202,6 @@ $('#aboutBtn').onclick=()=>openModal('عن بصمة المعرفة','<p>بصمة
   clean();
   new MutationObserver(clean).observe(document.documentElement, {childList:true, subtree:true});
 })();
-
-
-// مساعد بصمة المعرفة: إرشاد فوري مبني على محتوى الموقع، دون ادعاء اتصال بخدمة ذكاء اصطناعي خارجية.
 (()=>{
  const panel=document.getElementById('chatPanel'),toggle=document.getElementById('chatToggle'),close=document.getElementById('chatClose'),messages=document.getElementById('chatMessages'),form=document.getElementById('chatForm'),input=document.getElementById('chatInput');
  if(!panel||!toggle||!messages||!form||!input)return;
@@ -233,16 +219,13 @@ $('#aboutBtn').onclick=()=>openModal('عن بصمة المعرفة','<p>بصمة
   if(/أجيال|سراج|منصة/.test(q))return 'افتح قسم «دليل المنصات» في القائمة الرئيسية للوصول إلى معلومات منصتي أجيال وسراج وروابطهما. استخدم الروابط الرسمية للتحقق من أحدث الخدمات.';
   if(/حساب|دخول|تسجيل/.test(q))return 'يمكنك استخدام زري «دخول» أو «إنشاء حساب» أعلى الصفحة. تنبيه: في نسخة العرض الحالية تُحفظ بيانات الحساب محليًا على الجهاز فقط؛ لا تستخدم كلمة مرور حساسة.';
   if(/ألعاب|لعبة|ترفيه/.test(q))return 'افتح قسم «الألعاب» من القائمة الرئيسية، واختر النشاط الذي يعجبك، ثم اتبع التعليمات الظاهرة.';
-  if(/مساعدة|كيف أستخدم|شو أعمل|ماذا أفعل/.test(q))return 'يسعدني أساعدك! يمكنك أن تسألني عن المسار الأكاديمي أو المهني، أو المجلة والاختبار، أو إعدادات سهولة الوصول. جرّب أحد الاقتراحات أو اكتب سؤالك بشكل أوضح.';
+  if(/مساعدة|كيف أستخدم|شو أعمل|ماذا تفعل/.test(q))return 'يسعدني أساعدك! يمكنك أن تسألني عن المسار الأكاديمي أو المهني، أو المجلة والاختبار، أو إعدادات سهولة الوصول. جرّب أحد الاقتراحات أو اكتب سؤالك بشكل أوضح.';
   return 'شكرًا على سؤالك! أستطيع حاليًا المساعدة في استخدام موقع بصمة المعرفة، والمسارات الأكاديمية والمهنية، والمجلة والتحديات، والإعدادات. اكتب اسم القسم أو التخصص الذي تبحث عنه لأرشدك بشكل أدق.';
  }
  function addMessage(text,type){const div=document.createElement('div');div.className='chat-message '+(type==='user'?'user-message':'bot-message');div.textContent=text;messages.appendChild(div);messages.scrollTop=messages.scrollHeight}
  function send(text){const clean=String(text||'').trim();if(!clean)return;messages.querySelector('.chat-suggestions')?.remove();addMessage(clean,'user');input.value='';window.setTimeout(()=>addMessage(answer(clean),'bot'),180)}
  form.addEventListener('submit',e=>{e.preventDefault();send(input.value)});messages.addEventListener('click',e=>{const b=e.target.closest('[data-chat]');if(b)send(b.dataset.chat)});
 })();
-
-
-// منتدى الطلاب: نموذج تجريبي محلي؛ يحتاج خادمًا وقاعدة بيانات لتعدد المستخدمين الفعلي.
 (function studentForum(){
  const $f=(s)=>document.querySelector(s); if(!$f('#studentForum')) return;
  const postsKey='bm_forum_posts_v1';

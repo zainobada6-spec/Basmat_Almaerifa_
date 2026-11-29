@@ -155,37 +155,41 @@ if((localStorage.getItem('bm_access_theme')||localStorage.getItem('bm_theme'))==
 $('#aboutBtn').onclick=()=>openModal('عن بصمة المعرفة','<p>بصمة المعرفة منصة تعليمية تفاعلية تجريبية تهدف إلى تعريف الطلبة بالمسارات التعليمية والمهنية، وتقديم المجلات والتحديات والألعاب المعرفية.</p><p class="small-muted">تم إعداد هذه النسخة الأولية لعرض تجربة الاستخدام. يلزم ربط خلفية وقاعدة بيانات آمنتين قبل استخدامها مع حسابات طلاب حقيقية.</p>');$('#privacyBtn').onclick=()=>openModal('الخصوصية في النسخة التجريبية','<p>تُحفظ بيانات الحسابات والنتائج في التخزين المحلي للمتصفح على هذا الجهاز فقط. لا تستخدم بيانات حساسة أو كلمة مرور تستعملها في خدمات أخرى.</p><p class="small-muted">هذه ليست سياسة خصوصية قانونية نهائية. يلزم اعتماد سياسة رسمية وتطبيق ضوابط حماية البيانات قبل النشر العام.</p>');
 
 
-// مقدمة بصمة المعرفة: محاولة تشغيل الصوت تلقائياً، والتخطي بالنقر أو Space.
+// مقدمة بصمة المعرفة: عرض مضمون للمحتوى، مع تخطٍ بالنقر أو لوحة المفاتيح.
 (()=>{
  const splash=document.getElementById('introSplash');
  const audio=document.getElementById('introAudio');
- if(!splash||!audio)return;
+ if(!splash)return;
  document.body.classList.add('intro-active');
  let dismissed=false;
+ const startedAt=Date.now();
+ let fallbackTimer;
  const finish=()=>{
-   if(dismissed)return; dismissed=true;
-   audio.pause(); try{audio.currentTime=0}catch(e){}
-   splash.classList.add('is-leaving'); document.body.classList.remove('intro-active');
-   window.setTimeout(()=>splash.remove(),600);
+   if(dismissed)return;
+   dismissed=true;
+   if(fallbackTimer)clearTimeout(fallbackTimer);
+   if(audio){audio.pause();try{audio.currentTime=0}catch(e){}}
+   splash.classList.add('is-leaving');
+   document.body.classList.remove('intro-active');
+   window.setTimeout(()=>splash.remove(),650);
  };
- splash.addEventListener('click',()=>finish());
+ splash.addEventListener('click',finish);
  document.addEventListener('keydown',e=>{
    if(!dismissed&&(e.code==='Space'||e.key==='Escape'||e.key==='Enter')){
-     e.preventDefault(); finish();
+     e.preventDefault();finish();
    }
  });
- audio.addEventListener('ended',finish);
- // يبدأ التشغيل تلقائياً عند السماح به من المتصفح؛ سيمنع بعض المتصفحات الصوت التلقائي.
- const attemptPlay=()=>audio.play().catch(()=>{
-   // إعادة المحاولة عند أول تفاعل لا يخص التخطي، إن توفر.
-   const retry=()=>{ if(!dismissed) audio.play().catch(()=>{}); cleanup(); };
-   const cleanup=()=>{document.removeEventListener('pointerdown',retry);document.removeEventListener('keydown',retry)};
-   document.addEventListener('pointerdown',retry,{once:true});
-   document.addEventListener('keydown',retry,{once:true});
- });
- attemptPlay();
+ // لا تختفِ بسبب انتهاء صوت قصير قبل أن يحصل الزائر على فرصة لرؤية المقدمة.
+ if(audio){
+   audio.addEventListener('ended',()=>{
+     const remaining=Math.max(0,6500-(Date.now()-startedAt));
+     window.setTimeout(finish,remaining);
+   },{once:true});
+   audio.play().catch(()=>{});
+ }
+ // ضمان عدم بقاء شاشة المقدمة عالقة إذا منع المتصفح تشغيل الصوت.
+ fallbackTimer=window.setTimeout(finish,12000);
 })();
-
 
 // صفحات تفاصيل المسارات الأكاديمية والمهنية: إزالة زر «الصفحة الرئيسية» فقط.
 // يظل زر العودة إلى المسار/المجال موجوداً، ولا نمسّ روابط القائمة الرئيسية.
